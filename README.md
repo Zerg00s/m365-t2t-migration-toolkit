@@ -2,8 +2,6 @@
 
 A field-tested resource pack for Microsoft 365 tenant-to-tenant (T2T) migrations, distilled from multiple production projects and fully genericized. Throughout the pack, `contoso` is the source tenant and `fabrikam` is the target tenant; replace both with your real tenant names. Service accounts appear as `svc-migration@...`.
 
-Nothing here contains client data. All scripts are templates: review parameters, tenant URLs, and CSV inputs before running anything against a real tenant.
-
 ## SOPs
 
 | # | Document | Use it for |
