@@ -1,0 +1,1 @@
+﻿Add-SPOOrgAssetsLibrary -LibraryUrl https://contoso.sharepoint.com/sites/intranet-communications/OrgAssets -ThumbnailUrl https://contoso.sharepoint.com/sites/intranet-communications/OrgAssets/UVE_highres.jpg -OrgAssetType ImageDocumentLibrary -CdnType Private

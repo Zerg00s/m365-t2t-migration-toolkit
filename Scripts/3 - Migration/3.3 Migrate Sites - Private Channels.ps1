@@ -1,0 +1,62 @@
+# ======================================================================================= #
+#                                  VARIABLES
+# ======================================================================================= #
+$ErrorActionPreference = "Stop"
+
+$ScriptLogsPath = "Logs"
+$ExcelFile = ".\Contoso-ObjectMasterList.xlsx" 
+$ExcelWorksheetName = "Contoso-SharePoint Sites"
+
+# ======================================================================================= #
+if (-not (Get-Module -Name ImportExcel -ListAvailable)) {
+    # Install-Module -Name ImportExcel -Scope CurrentUser -Force
+}
+
+Import-Module ShareGate
+# Save-Module ImportExcel -Path "C:\Migration\PowerShell Scripts\Modules\"
+Add-Type -Path "C:\Migration\PowerShell Scripts\Modules\ImportExcel\7.8.10\EPPlus.dll"
+Import-module "C:\Migration\PowerShell Scripts\Modules\ImportExcel\7.8.10\ImportExcel.psm1"
+
+
+if (-not (Test-Path -Path "C:\Temp")) {
+    New-Item -ItemType Directory -Path "C:\Temp"
+}
+$timestamp = Get-Date -Format "yyyyMMdd_HHmmss"
+Start-Transcript -Path $($ScriptLogsPath + $timestamp + ".txt") -NoClobber
+
+
+# Import data from Excel file
+$rows = Import-Excel -Path $ExcelFile -WorksheetName $ExcelWorksheetName
+$filteredRows = $rows | Where-Object { $_.'Batch' -eq "Private" }
+$filteredRows = $filteredRows | Where-Object {$_.'Migration Scope' -eq 'Yes'}
+
+Write-Host "$($rows.Count) Total sites found" -ForegroundColor Cyan
+Write-Host "$($filteredRows.Count) sites found" -ForegroundColor Yellow
+
+$srcSite = Connect-Site -Url "https://contoso-admin.sharepoint.com" -Browser # -DisableSSO
+
+$dstSite = Connect-Site -Url "https://fabrikam-admin.sharepoint.com" -Browser -DisableSSO
+
+$CopySettings = New-CopySettings -OnContentItemExists IncrementalUpdate
+
+$mappings = New-MappingSettings
+$mappings = Import-UserAndGroupMapping -MappingSettings $mappings -Path ".\Updated_ShareGate_Mapping.sgum"
+
+# Start-Sleep -Seconds $(60*5)
+for ($i = 0; $i -lt $filteredRows.Count; $i++) {
+    $row = $filteredRows[$i]
+    $SourceSiteUrl = $row.URL
+    $TargetSiteUrl = $row.'Final Target URL'
+   
+    $TaskName = "$($i + 1) / $($FilteredRows.Count) | $($row.URL) | Private $($row.StorageUsageCurrentGB) GB" 
+    $TaskNameTrimmed = $TaskName.Substring(0, [math]::Min($TaskName.Length, 200))
+    Write-Host $TaskName " | $TargetSiteUrl" -ForegroundColor Green
+
+    $sourceSite = Connect-Site -Url $SourceSiteUrl -UseCredentialsFrom $srcSite
+    $TargetSite = Connect-Site -Url $TargetSiteUrl -UseCredentialsFrom $dstSite
+
+    Copy-Site -Site $sourceSite -DestinationSite $TargetSite -Merge -Subsites -CopySettings $CopySettings -MappingSettings $mappings -TaskName $TaskNameTrimmed -VersionLimit 1  -NormalMode  # -WhatIf #
+    
+}
+
+Stop-Transcript
